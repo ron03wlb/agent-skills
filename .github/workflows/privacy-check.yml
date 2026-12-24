@@ -1,0 +1,100 @@
+# Reusable privacy check. Other repositories call this file; see
+# skills/privacy-check/SKILL.md for the caller workflow and the settings.
+name: Privacy check (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      allowlist:
+        description: Allowlist file in the calling repository, used when it exists
+        type: string
+        default: .privacy-check-allow
+    secrets:
+      PRIVACY_CHECK_WORDS:
+        description: Private word list, one term per line
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          path: target
+          persist-credentials: false
+
+      - name: Check out the checker at the version of this workflow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: checker
+          persist-credentials: false
+
+      - name: Check files, commits and branch name
+        working-directory: target
+        env:
+          PRIVACY_CHECK_WORDS: ${{ secrets.PRIVACY_CHECK_WORDS }}
+          ALLOWLIST: ${{ inputs.allowlist }}
+          EVENT: ${{ github.event_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+          FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          summary() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+
+          case "$EVENT" in
+            pull_request) range="$PR_BASE..$PR_HEAD" ;;
+            merge_group) range="$QUEUE_BASE..$GITHUB_SHA" ;;
+            pull_request_target)
+              summary "CANNOT CHECK: pull_request_target does not check the pull request; use pull_request."
+              exit 2 ;;
+            push)
+              if [[ "$PUSH_BEFORE" =~ [1-9a-f] ]] && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+                range="$PUSH_BEFORE..$GITHUB_SHA"
+              elif [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]] \
+                && git rev-parse -q --verify "refs/remotes/origin/$DEFAULT_BRANCH" >/dev/null; then
+                range="refs/remotes/origin/$DEFAULT_BRANCH..$GITHUB_SHA"
+              else
+                range="$GITHUB_SHA"
+              fi ;;
+            *) range="$GITHUB_SHA" ;;
+          esac
+
+          args=(. --git "$range" "--branch=$BRANCH")
+          if [[ -e "$ALLOWLIST" ]]; then args+=("--allow=$ALLOWLIST"); fi
+          words_present=true
+          if [[ -z "${PRIVACY_CHECK_WORDS//[[:space:]]/}" ]]; then
+            words_present=false
+            args+=(--general-only)
+          fi
+
+          status=0
+          python3 -I ../checker/skills/privacy-check/scripts/privacy_check.py "${args[@]}" || status=$?
+
+          case "$status" in
+            0) summary "Privacy check: no match." ;;
+            1) summary "Privacy check: BLOCKED. The log lists file, line and rule." ;;
+            *) summary "Privacy check: CANNOT CHECK everything. The log lists what is missing." ;;
+          esac
+          if [[ "$words_present" == false ]]; then
+            summary "WORD LIST NOT CHECKED: only the general rules ran."
+            if [[ "$FROM_FORK" == true ]]; then
+              echo "::warning title=Word list not checked::Fork pull requests cannot read the secret. Run the check locally before merging."
+            else
+              echo "::error title=Word list missing::Set the PRIVACY_CHECK_WORDS secret for this repository."
+              if [[ "$status" == 0 ]]; then status=2; fi
+            fi
+          fi
+          exit "$status"

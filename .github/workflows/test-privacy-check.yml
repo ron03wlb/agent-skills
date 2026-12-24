@@ -1,0 +1,33 @@
+name: Test privacy-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.9", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s skills/privacy-check/tests -v
+
+  # Runs the reusable workflow end to end with an invented word, so its
+  # word-list path is tested without the real secret. It does not replace
+  # the check in privacy.yml.
+  reusable-with-sample-list:
+    uses: ./.github/workflows/privacy-check.yml
+    secrets:
+      PRIVACY_CHECK_WORDS: ${{ format('{0}{1}', 'zz-sample', '-term-zz') }}

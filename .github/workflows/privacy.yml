@@ -1,0 +1,14 @@
+name: Privacy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    uses: ./.github/workflows/privacy-check.yml
+    secrets:
+      PRIVACY_CHECK_WORDS: ${{ secrets.PRIVACY_CHECK_WORDS }}
