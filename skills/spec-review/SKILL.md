@@ -78,14 +78,18 @@ The reviewer lacks the discussion, so check each finding against it and the file
 
 - **Settled in the discussion, or a fact you can look up**: edit the spec so the page says it. The reader's confusion is the defect, even when you knew the answer.
 - **Wrong paraphrase**: the section misleads; rewrite it until the paraphrase would come out right.
-- **Needs the human's decision**: collect it. Ask all of them in one message: numbered, each with your recommended answer, worded so that replying "yes" accepts the recommendation. Edit the spec with their answers.
+- **Needs the human's decision**: collect it. Ask all of them in one message: numbered, each with your recommended answer, worded so that replying "yes" accepts the recommendation. Write out every question in that same reply before you end your turn; never stop after only announcing that questions are coming. Edit the spec with their answers.
 - **Noise**: a category on the Not defects list, or a claim the reading set refutes. Reject it with a one-line reason.
 
 Done when every finding is marked fixed, asked and answered, or rejected with its reason.
 
 ## 5. Hand over
 
-Show the human the final spec and one tally line (`spec-review: <n> findings, <a> fixed, <b> asked, <c> rejected`), followed by one line per rejected finding. If the spec came from a file or a tracker item, offer to write the reviewed text back; write it only when the human agrees. Then continue whatever flow asked for the review.
+Show the human the final spec and one tally line (`spec-review: <n> findings, <a> fixed, <b> asked, <c> rejected`), followed by one line per rejected finding. If the spec came from a file or a tracker item, offer to write the reviewed text back; write it only when the human agrees.
+
+Step 1 left a temporary copy of the spec on disk. Delete that one file once the reviewed text is saved elsewhere (written back, published, or saved where the human asked). Until then it may be the only copy, so keep it and tell the human its full path. Never delete the human's original file.
+
+Then continue whatever flow asked for the review.
 
 ## Attribution
 
